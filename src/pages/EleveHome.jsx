@@ -27,6 +27,7 @@ const THEMES = {
       { id: "nombres",   label: "Nombres & Intervalles", icon: "✦", hue: "22",  chapitres: ["Intervalles et ensembles de nombres", "Valeur absolue et distance"] },
       { id: "algebre",   label: "Inéquations",            icon: "◈", hue: "234", chapitres: ["Inéquations du premier degré"] },
       { id: "geometrie", label: "Vecteurs",               icon: "△", hue: "155", chapitres: ["Vecteurs dans le plan"] },
+      { id: "fonctions", label: "Fonctions",              icon: "⌁", hue: "195", chapitres: ["Fonctions : généralités"] },
     ]
   }
 };
