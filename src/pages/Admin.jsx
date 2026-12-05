@@ -221,6 +221,13 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
 
   const toggleMatiere = (m) => setNewMatieres(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
   const toggleEleveActif = async (id, actif) => { await supabase.from("eleves").update({ actif: !actif }).eq("id", id); loadData(); };
+  const supprimerEleve = async (e) => {
+    if (!confirm(`Supprimer ${e.nom} ? Son compte, ses messages et ses soumissions seront effacés définitivement.`)) return;
+    if (!confirm(`Dernière confirmation : supprimer définitivement ${e.nom} ?`)) return;
+    const { error } = await supabase.rpc("supprimer_eleve", { p_id: e.id });
+    if (error) alert("Erreur : " + error.message);
+    loadData();
+  };
   const supprimerCours = async (id) => { if (!confirm("Supprimer ce cours ?")) return; await supabase.from("cours").delete().eq("id", id); loadData(); };
 
   const totalUnread = messageThreads.reduce((n, t) => n + t.unread, 0);
@@ -329,6 +336,9 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
                           </button>
                           <button onClick={() => toggleEleveActif(e.id, e.actif)} style={{ padding: "7px 16px", borderRadius: 8, border: "1px solid", borderColor: e.actif ? "#bfd7a3" : "#f5c6c4", background: e.actif ? "#f0fae8" : "#fff5f5", color: e.actif ? "#3a7d0a" : "#d93025", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
                             {e.actif ? "Actif" : "Désactivé"}
+                          </button>
+                          <button onClick={() => supprimerEleve(e)} title="Supprimer cet élève" style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #fdd", background: "#fff5f5", color: "#d93025", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                            Supprimer
                           </button>
                         </div>
                       </div>
