@@ -35,6 +35,9 @@ export function toLatex(raw) {
   s = s.replace(/>=/g, "\\geq ");
   s = s.replace(/<=/g, "\\leq ");
   s = s.replace(/!=/g, "\\neq ");
+  s = s.replace(/(\d),(\d)/g, "$1{,}$2");
+  s = s.replace(/∪/g, "\\cup ").replace(/∩/g, "\\cap ").replace(/ℝ/g, "\\mathbb{R}").replace(/∅/g, "\\emptyset ");
+  s = s.replace(/↦/g, "\\mapsto ").replace(/∉/g, "\\notin ").replace(/∈/g, "\\in ").replace(/⟼/g, "\\mapsto ");
   s = s.replace(/\bpi\b/gi, "\\pi");
   s = s.replace(/∞|infty/g, "\\infty");
   s = s.replace(/\bDelta\b/g, "\\Delta");
@@ -66,6 +69,26 @@ const SYMBOL_GROUPS = [
     { d: "≈", ins: "\\approx ", tip: "Environ" },
     { d: "∈", ins: "\\in ", tip: "Appartient à" },
   ]},
+  { label: "Fonctions", symbols: [
+    { d: "f(x)", ins: "f(x)", tip: "f de x" },
+    { d: "g(x)", ins: "g(x)", tip: "g de x" },
+    { d: "h(x)", ins: "h(x)", tip: "h de x" },
+    { d: "f( )", ins: "f()", tip: "f de …", cur: -1 },
+    { d: "x ↦", ins: "x ↦ ", tip: "x ↦ : associe" },
+    { d: "[ ]", ins: "[ ; ]", tip: "Intervalle fermé", cur: -3 },
+    { d: "] [", ins: "] ; [", tip: "Intervalle ouvert", cur: -3 },
+    { d: "[ [", ins: "[ ; [", tip: "Fermé à gauche, ouvert à droite", cur: -3 },
+    { d: "] ]", ins: "] ; ]", tip: "Ouvert à gauche, fermé à droite", cur: -3 },
+    { d: "∪", ins: "∪", tip: "Réunion" },
+    { d: "∩", ins: "∩", tip: "Intersection" },
+    { d: "∈", ins: "∈", tip: "Appartient à" },
+    { d: "∉", ins: "∉", tip: "N'appartient pas à" },
+    { d: "ℝ", ins: "ℝ", tip: "Ensemble des réels" },
+    { d: "∅", ins: "∅", tip: "Ensemble vide" },
+    { d: "+∞", ins: "+∞", tip: "Plus l'infini" },
+    { d: "−∞", ins: "-∞", tip: "Moins l'infini" },
+    { d: ";", ins: " ; ", tip: "Point-virgule" },
+  ]},
   { label: "Lettres", symbols: [
     { d: "π", ins: "pi", tip: "Pi (3,14…)" },
     { d: "∞", ins: "infty", tip: "Infini" },
@@ -94,7 +117,9 @@ export default function MathInput({ value, onChange, placeholder, rows = 3, labe
     const latex = (value || "").split(/(\s+)/).map(tok => {
       if (!tok) return "";
       if (/^\s+$/.test(tok)) return tok.includes("\n") ? "\\\\ " : "\\ ";
-      const mathy = /[\d^_\/*=<>+]|sqrt|√|∞|π|≤|≥/.test(tok) && !/^[A-Za-zÀ-ÿ'’.,;:!?()-]+$/.test(tok);
+      // mot français (2 lettres ou plus, ponctuation autour tolérée) = texte ; le reste (f, x, f(x), [−3;1[, ∪, 2x+1…) = maths manuscrites
+      const coeur = tok.replace(/^[(\[«"'’]+|[)\].,;:!?»"'’]+$/g, "");
+      const mathy = !/^[A-Za-zÀ-ÿ'’-]{2,}$/.test(coeur);
       if (mathy) return toLatex(tok);
       return "\\text{" + tok.replace(/[\\{}$&#%_^~]/g, "") + "}";
     }).join("");
