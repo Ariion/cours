@@ -50,11 +50,13 @@ function Bloc({ block }) {
 
   if (block.type === "figure") {
     const spec = block.figure;
-    if (!spec && !block.svg) return null;
+    if (!spec && !block.svg && !block.src) return null;
     return (
       <figure style={{ margin: "20px 0", padding: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         {block.titre && <div style={{ fontSize: 14, fontWeight: 800, color: "#334155", alignSelf: "flex-start", fontFamily: "DM Sans, sans-serif" }}>{block.titre}</div>}
-        {block.svg
+        {block.src
+          ? <img src={block.src} alt={block.titre || "Figure"} style={{ width: "100%", maxWidth: 680, height: "auto" }} />
+          : block.svg
           ? <div style={{ width: "100%", display: "flex", justifyContent: "center", overflowX: "auto" }} dangerouslySetInnerHTML={{ __html: block.svg }} />
           : spec.grille ? <GraphGrille spec={spec} /> : <GraphCanvas spec={spec} readOnly maxWidth={560} />}
         {block.content && (
