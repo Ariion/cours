@@ -1,4 +1,5 @@
 // src/pages/Admin.jsx — avec gestion déblocage chapitres
+import CompteMenu from "../components/CompteMenu";
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { CorrectionPanel } from "../components/CorrectionPanel";
@@ -201,16 +202,18 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
     if (!newEmail || !newNom) return;
     setCreating(true);
     setMsg("");
-    const tempPassword = Math.random().toString(36).slice(-6).toUpperCase() + "m1!";
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    const rnd = crypto.getRandomValues(new Uint32Array(12));
+    const tempPassword = Array.from(rnd, n => alphabet[n % alphabet.length]).join("") + "7!";
     const { data: signUpData } = await supabase.auth.signUp({ email: newEmail, password: tempPassword });
     const { error } = await supabase.from("eleves").insert({
       email: newEmail, nom: newNom, niveau: newNiveau,
-      matieres: newMatieres, actif: true, mot_de_passe_temp: tempPassword,
+      matieres: newMatieres, actif: true,
       chapitres_debloques: null, // tout débloqué par défaut
       auth_id: signUpData?.user?.id || null
     });
     if (!error) {
-      setMsg(`✓ Élève créé !\nEmail : ${newEmail}\nMot de passe : ${tempPassword}`);
+      setMsg(`✓ Élève créé !\nEmail : ${newEmail}\nMot de passe provisoire : ${tempPassword}\n(affiché une seule fois, non conservé. Tu pourras toujours envoyer un lien de réinitialisation.)`);
       setNewEmail(""); setNewNom(""); setNewMatieres([]);
       loadData();
     } else {
@@ -221,6 +224,11 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
 
   const toggleMatiere = (m) => setNewMatieres(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
   const toggleEleveActif = async (id, actif) => { await supabase.from("eleves").update({ actif: !actif }).eq("id", id); loadData(); };
+  const envoyerReset = async (e) => {
+    if (!confirm(`Envoyer un e-mail de réinitialisation du mot de passe à ${e.nom} (${e.email}) ?`)) return;
+    const { error } = await supabase.auth.resetPasswordForEmail(e.email, { redirectTo: window.location.origin });
+    alert(error ? "Erreur : " + error.message : "E-mail envoyé à " + e.email);
+  };
   const supprimerEleve = async (e) => {
     if (!confirm(`Supprimer ${e.nom} ? Son compte, ses messages et ses soumissions seront effacés définitivement.`)) return;
     if (!confirm(`Dernière confirmation : supprimer définitivement ${e.nom} ?`)) return;
@@ -290,8 +298,8 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
           <div onClick={() => onOpenPreview?.()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 10, cursor: "pointer", border: "1.5px solid #c5d8f7", color: "#1a56db", fontSize: 13, fontWeight: 600, marginBottom: 8, justifyContent: "center" }}>
             👁 Aperçu élève
           </div>
-          <div onClick={onLogout} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 10, cursor: "pointer", color: "#d93025", fontSize: 13, fontWeight: 500 }}>
-            ⬡ Déconnexion
+          <div style={{ padding: "6px 4px" }}>
+            <CompteMenu user={user} admin onLogout={onLogout} placement="up" withLabel />
           </div>
         </div>
       </div>
@@ -327,7 +335,6 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
                               color: e.chapitres_debloques === null ? "#16a34a" : e.chapitres_debloques?.length === 0 ? "#dc2626" : "#d97706"
                             }}>🔑 {chapitresOk}</span>
                           </div>
-                          {e.mot_de_passe_temp && <div style={{ fontSize: 11, color: "#aaa", marginTop: 6 }}>MDP : <code style={{ background: "#f5f7ff", padding: "2px 6px", borderRadius: 4 }}>{e.mot_de_passe_temp}</code></div>}
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                           {/* Bouton déblocage */}
@@ -336,6 +343,9 @@ export default function Admin({ user, onLogout, onOpenEditor, onOpenPreview }) {
                           </button>
                           <button onClick={() => toggleEleveActif(e.id, e.actif)} style={{ padding: "7px 16px", borderRadius: 8, border: "1px solid", borderColor: e.actif ? "#bfd7a3" : "#f5c6c4", background: e.actif ? "#f0fae8" : "#fff5f5", color: e.actif ? "#3a7d0a" : "#d93025", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
                             {e.actif ? "Actif" : "Désactivé"}
+                          </button>
+                          <button onClick={() => envoyerReset(e)} title="Envoyer un e-mail pour changer le mot de passe" style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #c5d8f7", background: "#fff", color: "#1a56db", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+                            ✉ Nouveau mdp
                           </button>
                           <button onClick={() => supprimerEleve(e)} title="Supprimer cet élève" style={{ padding: "7px 12px", borderRadius: 8, border: "1px solid #fdd", background: "#fff5f5", color: "#d93025", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
                             Supprimer
