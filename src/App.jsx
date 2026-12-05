@@ -5,6 +5,7 @@ import Admin from "./pages/Admin";
 import EleveHome from "./pages/EleveHome";
 import CoursEditor from "./pages/CoursEditor";
 import ElevePreview from "./pages/ElevePreview";
+import ResetPassword from "./pages/ResetPassword";
 
 // Email admin — à changer avec le tien
 const ADMIN_EMAIL = "anthony.armand07@gmail.com";
@@ -13,6 +14,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [eleveData, setEleveData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [recovery, setRecovery] = useState(false);
   const [adminView, setAdminView] = useState("dashboard"); // dashboard | editor | preview
   const [coursAEditer, setCoursAEditer] = useState(null);
   const [previewNiveau, setPreviewNiveau] = useState("2nde");
@@ -29,6 +31,7 @@ export default function App() {
 
     // Écouter les changements d'auth
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (_event === "PASSWORD_RECOVERY") setRecovery(true);
       if (session?.user) {
         handleUserLogin(session.user);
       } else {
@@ -73,6 +76,10 @@ export default function App() {
         </div>
       </div>
     );
+  }
+
+  if (recovery && user) {
+    return <ResetPassword onDone={() => { setRecovery(false); window.history.replaceState({}, "", window.location.pathname); }} />;
   }
 
   if (!user) {

@@ -6,6 +6,7 @@ export default function Login({ onLogin }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [info, setInfo] = useState("");
 
   const handleLogin = async () => {
     setLoading(true);
@@ -17,6 +18,13 @@ export default function Login({ onLogin }) {
       onLogin(data.user);
     }
     setLoading(false);
+  };
+
+  const oublie = async () => {
+    setError(""); setInfo("");
+    if (!email) { setError("Entre d'abord ton adresse e-mail ci-dessus."); return; }
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    setInfo("Si ce compte existe, un e-mail avec un lien pour changer le mot de passe vient d'être envoyé.");
   };
 
   return (
@@ -95,6 +103,10 @@ export default function Login({ onLogin }) {
           </div>
         )}
 
+        {info && (
+          <div style={{ color: "#16a34a", fontSize: 13, marginBottom: 16, textAlign: "center" }}>{info}</div>
+        )}
+
         <button
           onClick={handleLogin}
           disabled={loading}
@@ -108,6 +120,10 @@ export default function Login({ onLogin }) {
         >
           {loading ? "Connexion..." : "Se connecter"}
         </button>
+
+        <div style={{ textAlign: "center", marginTop: 16 }}>
+          <span onClick={oublie} style={{ fontSize: 13, color: "#1a56db", cursor: "pointer" }}>Mot de passe oublié ?</span>
+        </div>
 
         <p style={{ textAlign: "center", fontSize: 12, color: "#aab5cc", marginTop: 24 }}>
           Accès réservé aux élèves inscrits

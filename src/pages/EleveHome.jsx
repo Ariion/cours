@@ -1,6 +1,7 @@
 // src/pages/EleveHome.jsx
 // Page principale élève — utilise CoursView et ExerciceView comme composants séparés
 
+import CompteMenu from "../components/CompteMenu";
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import CoursView from "../components/CoursView";
@@ -308,7 +309,7 @@ export default function EleveHome({ user, eleveData, onLogout }) {
             <span style={{ fontSize: 13, color: "#64748b", background: "#f1f5f9", borderRadius: 20, padding: "5px 14px", fontWeight: 500 }}>
               {eleveData?.nom} · <strong style={{ color: "#1d4ed8" }}>{niveau}</strong>
             </span>
-            <button onClick={onLogout} style={{ fontSize: 12, color: "#ef4444", background: "#fff5f5", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 14px", cursor: "pointer", fontWeight: 600 }}>Déconnexion</button>
+            <CompteMenu user={user} eleveData={eleveData} onLogout={onLogout} />
           </div>
         </div>
       </div>
