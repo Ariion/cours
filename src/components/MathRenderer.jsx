@@ -60,7 +60,7 @@ export default function MathRenderer({ formula, block = false }) {
       }
 
       // Mode inline : parse $...$ dans le texte
-      const parts = formula.split(/(\$[^$]+\$)/g);
+      const parts = formula.split(/(\*\*[^*]+\*\*|\$[^$]+\$)/g);
       ref.current.innerHTML = "";
 
       parts.forEach(part => {
@@ -73,6 +73,10 @@ export default function MathRenderer({ formula, block = false }) {
             span.textContent = part;
           }
           ref.current.appendChild(span);
+        } else if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+          const b = document.createElement("strong");
+          b.textContent = part.slice(2, -2);
+          ref.current.appendChild(b);
         } else {
           const text = document.createTextNode(part);
           ref.current.appendChild(text);
