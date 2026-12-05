@@ -90,7 +90,14 @@ export default function MathInput({ value, onChange, placeholder, rows = 3, labe
 
   useEffect(() => {
     if (!ready || !previewRef.current) return;
-    const latex = toLatex(value || "");
+    // Les mots restent du texte normal (avec leurs espaces), seuls les morceaux "maths" passent en KaTeX
+    const latex = (value || "").split(/(\s+)/).map(tok => {
+      if (!tok) return "";
+      if (/^\s+$/.test(tok)) return tok.includes("\n") ? "\\\\ " : "\\ ";
+      const mathy = /[\d^_\/*=<>+]|sqrt|√|∞|π|≤|≥/.test(tok) && !/^[A-Za-zÀ-ÿ'’.,;:!?()-]+$/.test(tok);
+      if (mathy) return toLatex(tok);
+      return "\\text{" + tok.replace(/[\\{}$&#%_^~]/g, "") + "}";
+    }).join("");
     if (!latex.trim()) { previewRef.current.innerHTML = '<span style="color:#94a3b8;font-size:13px;font-style:italic">Le rendu apparaîtra ici…</span>'; return; }
     try {
       window.katex.render(latex, previewRef.current, { displayMode: false, throwOnError: false, output: "html" });

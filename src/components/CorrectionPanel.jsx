@@ -15,6 +15,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import MathRenderer from "../components/MathRenderer";
+import GraphCanvas, { GraphGrille, splitReponse } from "./GraphCanvas";
 
 export function CorrectionPanel() {
   const [soumissions, setSoumissions] = useState([]);
@@ -42,9 +43,11 @@ export function CorrectionPanel() {
   // les questions de rédaction/justification restent à la charge du prof,
   // aucune correction automatique ne juge une explication écrite.
   const extraireNombres = (texte) =>
-    ((texte || "").match(/-?\d+(?:[.,]\d+)?/g) || []).map(s => parseFloat(s.replace(",", ".")));
+    ((texte || "").replace(/\u2212/g, "-").match(/-?\d+(?:[.,]\d+)?/g) || []).map(s => parseFloat(s.replace(",", ".")));
 
-  const reponseCorrecte = (reponseEleve, verif) => {
+  const reponseCorrecte = (reponseBrute, verif, def) => {
+    const reponseEleve = splitReponse(reponseBrute).texte; // le dessin n'entre pas dans la vérification des nombres
+    if (def?.type === "qcm" && def.correct) return reponseEleve.trim() === String(def.correct).trim();
     if (!verif || !Array.isArray(verif.nombres) || verif.nombres.length === 0) return null; // pas auto-corrigeable
     const trouves = extraireNombres(reponseEleve);
     if (trouves.length === 0) return false;
@@ -68,7 +71,7 @@ export function CorrectionPanel() {
     (selected.reponses || []).forEach(r => {
       if (nextNotes[r.question_id]) { sommePoints += Number(nextNotes[r.question_id]) || 0; return; } // déjà noté, on n'écrase pas
       const def = questionsDef.find(q => q.id === r.question_id);
-      const correct = reponseCorrecte(r.reponse_eleve, def?.verif);
+      const correct = reponseCorrecte(r.reponse_eleve, def?.verif, def);
       if (correct === null) { nbRestantes++; return; } // pas de verif : à corriger à la main
       if (correct) {
         nextNotes[r.question_id] = "4";
@@ -180,8 +183,39 @@ export function CorrectionPanel() {
             {/* Réponse élève */}
             <div style={{ fontSize: 13, color: "#64748b", marginBottom: 8, fontWeight: 500 }}>Réponse de l'élève</div>
             <div style={{ fontSize: 14, color: "#1e293b", marginBottom: 16, padding: "12px 14px", background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: 10, lineHeight: 1.7, minHeight: 50, whiteSpace: "pre-wrap" }}>
-              {r.reponse_eleve || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>Pas de réponse</span>}
+              {(() => {
+                const { texte, dessin } = splitReponse(r.reponse_eleve);
+                const def = (selected?.exercices?.questions || []).find(q => q.id === r.question_id);
+                if (!texte.trim() && dessin.length === 0) return <span style={{ color: "#94a3b8", fontStyle: "italic" }}>Pas de réponse</span>;
+                return (
+                  <>
+                    {texte.trim() && <div>{texte}</div>}
+                    {dessin.length > 0 && def?.graphe && !def.graphe.grille && (
+                      <div style={{ marginTop: texte.trim() ? 10 : 0 }}>
+                        <div style={{ fontSize: 12, color: "#64748b", marginBottom: 4 }}>Dessin de l'élève (en bleu)</div>
+                        <GraphCanvas spec={def.graphe} dessin={dessin} readOnly maxWidth={560} />
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
+
+            {(() => {
+              const def = (selected?.exercices?.questions || []).find(q => q.id === r.question_id);
+              if (!def) return null;
+              const attendu = def.corrige
+                || (def.type === "qcm" && def.correct ? def.correct : null)
+                || (def.verif?.nombres?.length ? "Valeurs attendues : " + def.verif.nombres.join(" ; ") : null);
+              return attendu ? (
+                <>
+                  <div style={{ fontSize: 13, color: "#1d4ed8", marginBottom: 8, fontWeight: 600 }}>Réponse attendue</div>
+                  <div style={{ marginBottom: 16, padding: "12px 14px", background: "#eff6ff", border: "1.5px solid #bfdbfe", borderRadius: 10, fontSize: 14, color: "#1e3a8a", lineHeight: 1.7 }}>
+                    <MathRenderer formula={attendu} block={false} />
+                  </div>
+                </>
+              ) : null;
+            })()}
 
             {/* Note + commentaire prof */}
             <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", gap: 12 }}>

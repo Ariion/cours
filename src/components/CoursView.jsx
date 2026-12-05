@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import MathRenderer, { MathBlock } from "./MathRenderer";
+import GraphCanvas, { GraphGrille } from "./GraphCanvas";
 
 function loadKaTeX() {
   return new Promise((resolve) => {
@@ -44,6 +45,22 @@ function Bloc({ block }) {
       <div style={{ margin: "20px 0", padding: "18px 24px", background: "#f0f5ff", borderRadius: 10, border: "1px solid #c7d7fd", textAlign: "center" }}>
         <MathBlock formula={block.content} />
       </div>
+    );
+  }
+
+  if (block.type === "figure") {
+    const spec = block.figure;
+    if (!spec) return null;
+    return (
+      <figure style={{ margin: "20px 0", padding: 16, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        {block.titre && <div style={{ fontSize: 14, fontWeight: 800, color: "#334155", alignSelf: "flex-start", fontFamily: "DM Sans, sans-serif" }}>{block.titre}</div>}
+        {spec.grille ? <GraphGrille spec={spec} /> : <GraphCanvas spec={spec} readOnly maxWidth={560} />}
+        {block.content && (
+          <figcaption style={{ fontSize: 14, color: "#475569", lineHeight: 1.7, alignSelf: "stretch", fontFamily: "'Source Serif 4', Georgia, serif" }}>
+            <MathRenderer formula={block.content} block={false} />
+          </figcaption>
+        )}
+      </figure>
     );
   }
 

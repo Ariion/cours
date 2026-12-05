@@ -5,6 +5,7 @@ import { useState } from "react";
 import { supabase } from "../lib/supabase";
 import MathRenderer from "./MathRenderer";
 import MathInput from "./MathInput";
+import GraphCanvas, { GraphGrille, splitReponse, joinReponse } from "./GraphCanvas";
 
 // ── Badge difficulté ───────────────────────────────────────────────────────────
 function DiffBadge({ n }) {
@@ -27,6 +28,10 @@ function QuestionCard({ question, index, reponse, onReponseChange, submitted }) 
   const [hintsShown, setHintsShown] = useState(0);
   const hints = question.indices || [];
   const isAnswered = (reponse || "").trim().length > 0;
+  const { texte, dessin } = splitReponse(reponse);
+  const setTexte = (t) => onReponseChange(joinReponse(t, dessin));
+  const setDessin = (d) => onReponseChange(joinReponse(texte, d));
+  const graphe = question.graphe;
 
   return (
     <div style={{
@@ -66,14 +71,25 @@ function QuestionCard({ question, index, reponse, onReponseChange, submitted }) 
             dangerouslySetInnerHTML={{ __html: question.figure_svg }} />
         )}
 
+        {/* Repère (courbe fournie, dessin libre si dessin: true) */}
+        {graphe && (
+          <div style={{ margin: "14px 0", padding: 14, background: "#f8faff", borderRadius: 10, border: "1px solid #e2e8f0", display: "flex", justifyContent: "center" }}>
+            {graphe.grille
+              ? <GraphGrille spec={graphe} />
+              : <GraphCanvas spec={graphe} dessin={dessin}
+                  onChange={question.dessin && !submitted ? setDessin : undefined}
+                  readOnly={!question.dessin || submitted} />}
+          </div>
+        )}
+
         {/* QCM */}
         {question.type === "qcm" && question.options && !submitted && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
             {question.options.map((opt, i) => {
-              const selected = reponse === opt;
+              const selected = texte === opt;
               return (
                 <button key={i} type="button"
-                  onClick={() => onReponseChange(opt)}
+                  onClick={() => setTexte(opt)}
                   style={{
                     padding: "12px 16px", borderRadius: 10, cursor: "pointer", textAlign: "left",
                     border: `2px solid ${selected ? "#6366f1" : "#e2e8f0"}`,
@@ -96,9 +112,9 @@ function QuestionCard({ question, index, reponse, onReponseChange, submitted }) 
         {/* Saisie libre avec MathInput */}
         {(question.type === "calcul" || question.type === "redaction" || !question.type) && !submitted && (
           <MathInput
-            value={reponse || ""}
-            onChange={onReponseChange}
-            label={question.type === "redaction" ? "Ta rédaction complète" : "Ta réponse"}
+            value={texte || ""}
+            onChange={setTexte}
+            label={question.type === "redaction" ? "Ta rédaction complète" : question.dessin ? "Ta réponse écrite (si la question en demande une)" : "Ta réponse"}
             placeholder={
               question.type === "redaction"
                 ? "Rédige ta démonstration pas à pas…"
@@ -109,9 +125,16 @@ function QuestionCard({ question, index, reponse, onReponseChange, submitted }) 
         )}
 
         {/* Réponse affichée après soumission */}
-        {submitted && (reponse || "").trim() && (
+        {submitted && (texte || "").trim() && (
           <div style={{ padding: "12px 16px", background: "#f0fdf4", borderRadius: 10, border: "1px solid #86efac", fontSize: 14, color: "#15803d" }}>
-            <span style={{ fontWeight: 700 }}>Ta réponse :</span> {reponse}
+            <span style={{ fontWeight: 700 }}>Ta réponse :</span> {texte}
+          </div>
+        )}
+
+        {/* Correction détaillée, visible une fois l'exercice envoyé */}
+        {submitted && question.corrige && (
+          <div style={{ marginTop: 12, padding: "12px 16px", background: "#eff6ff", borderRadius: 10, border: "1px solid #bfdbfe", fontSize: 14, color: "#1e3a8a", lineHeight: 1.7 }}>
+            <span style={{ fontWeight: 700 }}>Correction :</span> <MathRenderer formula={question.corrige} block={false} />
           </div>
         )}
 
