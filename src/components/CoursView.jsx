@@ -295,34 +295,14 @@ export default function CoursView({ cours, onBack }) {
     idx: i,
   }));
 
-  // Quiz : chercher si le cours a des questions de quiz dans les métadonnées
-  // ou générer des questions simples à partir des blocs (fallback)
+  // Quiz : questions rédigées pour le cours (colonne quiz, jsonb ou texte JSON).
+  // Pas de quiz automatique : sans questions rédigées, on n'affiche rien.
   const quizQuestions = (() => {
     try {
-      const meta = cours.quiz ? JSON.parse(cours.quiz) : null;
-      if (meta && Array.isArray(meta)) return meta;
+      const meta = typeof cours.quiz === "string" ? JSON.parse(cours.quiz) : cours.quiz;
+      if (Array.isArray(meta)) return meta.filter(q => q && q.question && Array.isArray(q.options) && q.bonne_reponse);
     } catch {}
-
-    // Quiz auto-généré depuis les blocs définition/theoreme
-    const defs = blocks.filter(b => b.type === "definition" && b.titre);
-    const theos = blocks.filter(b => b.type === "theoreme" && b.titre);
-    const pool = [...defs, ...theos];
-
-    if (pool.length < 2) return [];
-
-    // Questions basiques auto-générées
-    return pool.slice(0, 4).map((b, i) => ({
-      id: `auto_q${i}`,
-      question: `Quel est le contenu du bloc "${b.titre}" ?`,
-      options: [
-        b.content.slice(0, 60) + "…",
-        "C'est une formule algébrique",
-        "C'est un exemple de calcul",
-        "C'est une définition géométrique",
-      ].sort(() => Math.random() - 0.5),
-      bonne_reponse: b.content.slice(0, 60) + "…",
-      explication: b.content.slice(0, 150),
-    }));
+    return [];
   })();
 
   // Scroll spy
