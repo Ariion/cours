@@ -283,6 +283,166 @@ function QuizBlock({ questions }) {
   );
 }
 
+
+// ── Mode chapitres : cours découpé en chapitres courts (blocs "chapitre") ──────
+// Un bloc {type:"chapitre", titre, content} ouvre un chapitre. Les blocs
+// exemple et remarque sont repliés par défaut (sauf si replie:false) et un bloc
+// peut porter une "ancre" (étiquette courte) qui devient une puce de sommaire.
+const REPLIE_PAR_DEFAUT = ["exemple", "remarque"];
+const SANS = "DM Sans, sans-serif";
+
+function BlocRepliable({ block, forceOpen }) {
+  const defaut = block.replie !== undefined ? !!block.replie : REPLIE_PAR_DEFAUT.includes(block.type);
+  const [replie, setReplie] = useState(defaut);
+  useEffect(() => { if (forceOpen) setReplie(false); }, [forceOpen]);
+  const etiquette = { exemple: "Exemple", remarque: "Remarque" }[block.type] || "";
+  return (
+    <div id={`b-${block.id}`} style={{ scrollMarginTop: 130 }}>
+      {defaut && replie ? (
+        <button onClick={() => setReplie(false)}
+          style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "8px 0", padding: "13px 16px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 10, cursor: "pointer", fontFamily: SANS, textAlign: "left" }}>
+          <span style={{ minWidth: 0 }}>
+            {etiquette && <span style={{ fontSize: 10, fontWeight: 800, color: "#64748b", letterSpacing: "0.08em", textTransform: "uppercase", display: "block", marginBottom: 2 }}>{etiquette}</span>}
+            <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{block.titre || etiquette}</span>
+          </span>
+          <span style={{ fontSize: 18, color: "#94a3b8", flexShrink: 0 }}>▾</span>
+        </button>
+      ) : (
+        <div>
+          <Bloc block={block} />
+          {defaut && (
+            <div style={{ textAlign: "right", marginTop: -6, marginBottom: 6 }}>
+              <button onClick={() => setReplie(true)} style={{ background: "none", border: "none", color: "#94a3b8", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: SANS }}>Replier ▴</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CoursChapitres({ cours, blocks, quizQuestions, onBack }) {
+  const chapitres = (() => {
+    const out = []; let cur = null;
+    for (const b of blocks) {
+      if (b.type === "chapitre") { cur = { id: String(b.id), titre: b.titre, desc: b.content || "", blocks: [] }; out.push(cur); }
+      else { if (!cur) { cur = { id: "debut", titre: "Début", desc: "", blocks: [] }; out.push(cur); } cur.blocks.push(b); }
+    }
+    return out;
+  })();
+  const cle = `cv_fait_${cours.id}`;
+  const [faits, setFaits] = useState(() => { try { return JSON.parse(localStorage.getItem(cle) || "[]"); } catch { return []; } });
+  const [vue, setVue] = useState(null); // null = liste, nombre = chapitre, "quiz"
+  const [cible, setCible] = useState(null);
+  const marquer = (id) => {
+    const n = Array.from(new Set([...faits, id])); setFaits(n);
+    try { localStorage.setItem(cle, JSON.stringify(n)); } catch {}
+  };
+  const aller = (v) => { setVue(v); setCible(null); window.scrollTo({ top: 0 }); };
+  const sauter = (b) => {
+    setCible(String(b.id));
+    setTimeout(() => document.getElementById(`b-${b.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+  const nbFaits = chapitres.filter(c => faits.includes(c.id)).length;
+
+  const barre = (gauche, onGauche, droite) => (
+    <div className="cv-nav" style={{ position: "sticky", top: 0, zIndex: 100, background: "rgba(255,255,255,0.97)", backdropFilter: "blur(10px)", borderBottom: "1px solid #f1f5f9", padding: "10px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+      <button onClick={onGauche} style={{ fontSize: 13, color: "#64748b", background: "#f1f5f9", border: "none", borderRadius: 8, padding: "7px 14px", cursor: "pointer", fontWeight: 600, fontFamily: SANS, flexShrink: 0 }}>{gauche}</button>
+      <div style={{ marginLeft: "auto", fontSize: 12, color: "#94a3b8", fontFamily: SANS, fontWeight: 600 }}>{droite}</div>
+    </div>
+  );
+  const page = { minHeight: "100vh", background: "#fff", fontFamily: "'Source Serif 4', Georgia, serif" };
+  const main = { maxWidth: 720, margin: "0 auto", padding: "24px 16px 100px" };
+  const titreStyle = { fontSize: 26, fontWeight: 700, color: "#0f172a", lineHeight: 1.25, margin: "0 0 14px" };
+
+  if (vue === "quiz") {
+    return (
+      <div style={page}>
+        {barre("← Chapitres", () => aller(null), "Quiz")}
+        <main style={main}>
+          <h1 style={titreStyle}>Quiz : teste tes connaissances</h1>
+          <QuizBlock questions={quizQuestions} />
+        </main>
+      </div>
+    );
+  }
+
+  if (typeof vue === "number") {
+    const c = chapitres[vue];
+    const suivant = chapitres[vue + 1];
+    const ancres = c.blocks.filter(b => b.ancre);
+    return (
+      <div style={page}>
+        <style>{`@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}`}</style>
+        {barre("← Chapitres", () => aller(null), `Chapitre ${vue + 1} sur ${chapitres.length}`)}
+        {ancres.length > 0 && (
+          <div style={{ position: "sticky", top: "calc(var(--navh, 0px) + 52px)", zIndex: 90, background: "rgba(255,255,255,0.97)", borderBottom: "1px solid #f1f5f9", padding: "8px 16px", display: "flex", gap: 6, overflowX: "auto", whiteSpace: "nowrap" }}>
+            {ancres.map(b => (
+              <button key={b.id} onClick={() => sauter(b)} style={{ flexShrink: 0, fontSize: 12, fontWeight: 600, padding: "5px 12px", borderRadius: 16, border: "1px solid #dbeafe", background: "#eff6ff", color: "#1d4ed8", cursor: "pointer", fontFamily: SANS }}>{b.ancre}</button>
+            ))}
+          </div>
+        )}
+        <main style={main}>
+          <div style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6, fontFamily: SANS }}>{cours.titre}</div>
+          <h1 style={titreStyle}>{c.titre}</h1>
+          {c.blocks.map((b, i) => <BlocRepliable key={b.id || i} block={b} forceOpen={cible === String(b.id)} />)}
+          <div style={{ marginTop: 36, display: "flex", flexDirection: "column", gap: 10 }}>
+            <button onClick={() => { marquer(c.id); aller(suivant ? vue + 1 : (quizQuestions.length > 0 ? "quiz" : null)); }}
+              style={{ background: "#1d4ed8", color: "#fff", border: "none", borderRadius: 12, padding: "14px 18px", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: SANS }}>
+              {suivant ? `Terminé, chapitre suivant : ${suivant.titre}` : quizQuestions.length > 0 ? "Terminé, passer au quiz" : "Terminé"}
+            </button>
+            <button onClick={() => aller(null)} style={{ background: "#f1f5f9", color: "#475569", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: SANS }}>Retour aux chapitres</button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div style={page}>
+      {barre("← Retour", onBack, cours.niveau)}
+      <main style={main}>
+        {cours.chapitre && cours.chapitre !== cours.titre && (
+          <div style={{ fontSize: 12, color: "#94a3b8", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6, fontFamily: SANS }}>{cours.chapitre}</div>
+        )}
+        <h1 style={titreStyle}>{cours.titre}</h1>
+        <div style={{ height: 8, borderRadius: 4, background: "#e2e8f0", overflow: "hidden" }}>
+          <div style={{ width: `${(nbFaits / chapitres.length) * 100}%`, height: 8, background: "#16a34a", transition: "width .3s" }} />
+        </div>
+        <div style={{ fontSize: 13, color: "#64748b", margin: "6px 0 18px", fontFamily: SANS }}>{nbFaits} chapitre{nbFaits > 1 ? "s" : ""} sur {chapitres.length} terminé{nbFaits > 1 ? "s" : ""}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {chapitres.map((c, i) => {
+            const fait = faits.includes(c.id);
+            const nb = c.blocks.length;
+            return (
+              <button key={c.id} onClick={() => aller(i)}
+                style={{ display: "flex", alignItems: "center", gap: 14, textAlign: "left", background: "#fff", border: `1.5px solid ${fait ? "#bbf7d0" : "#e2e8f0"}`, borderRadius: 14, padding: "14px 16px", cursor: "pointer", fontFamily: SANS }}>
+                <span style={{ width: 34, height: 34, borderRadius: "50%", background: fait ? "#dcfce7" : "#eff6ff", color: fait ? "#15803d" : "#1d4ed8", fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{fait ? "✓" : i + 1}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: "#0f172a", lineHeight: 1.3 }}>{c.titre}</span>
+                  <span style={{ display: "block", fontSize: 12, color: "#64748b", marginTop: 2 }}>{c.desc ? `${c.desc} · ` : ""}{nb} bloc{nb > 1 ? "s" : ""}</span>
+                </span>
+                <span style={{ color: "#94a3b8", fontSize: 20 }}>›</span>
+              </button>
+            );
+          })}
+          {quizQuestions.length > 0 && (
+            <button onClick={() => aller("quiz")}
+              style={{ display: "flex", alignItems: "center", gap: 14, textAlign: "left", background: "#f5f3ff", border: "1.5px solid #ddd6fe", borderRadius: 14, padding: "14px 16px", cursor: "pointer", fontFamily: SANS }}>
+              <span style={{ fontSize: 24 }}>🧠</span>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: "block", fontSize: 15, fontWeight: 700, color: "#4338ca" }}>Quiz du cours</span>
+                <span style={{ display: "block", fontSize: 12, color: "#6b7280", marginTop: 2 }}>{quizQuestions.length} questions</span>
+              </span>
+              <span style={{ color: "#a78bfa", fontSize: 20 }}>›</span>
+            </button>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
 // ── Composant principal CoursView ──────────────────────────────────────────────
 export default function CoursView({ cours, onBack }) {
   const blocks = (() => { try { return JSON.parse(cours.contenu || "[]"); } catch { return []; } })();
@@ -331,6 +491,10 @@ export default function CoursView({ cours, onBack }) {
   const nbDefs = blocks.filter(b => b.type === "definition").length;
   const nbTheos = blocks.filter(b => b.type === "theoreme").length;
   const nbExs = blocks.filter(b => b.type === "exemple").length;
+
+  if (blocks.some(b => b.type === "chapitre")) {
+    return <CoursChapitres cours={cours} blocks={blocks} quizQuestions={quizQuestions} onBack={onBack} />;
+  }
 
   return (
     <div style={{ minHeight: "100vh", background: "#fff", fontFamily: "'Source Serif 4', Georgia, serif" }}>

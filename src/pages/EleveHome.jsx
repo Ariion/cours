@@ -2,7 +2,7 @@
 // Page principale élève — utilise CoursView et ExerciceView comme composants séparés
 
 import CompteMenu from "../components/CompteMenu";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
 import CoursView from "../components/CoursView";
 import ExerciceView from "../components/ExerciceView";
@@ -202,7 +202,7 @@ function CarteCours({ cours, onClick, hue }) {
 }
 
 // ── Carte exercice ─────────────────────────────────────────────────────────────
-function CarteExo({ exo, onClick, soumis, hue }) {
+function CarteExo({ exo, onClick, soumis, hue, nouvelleCorr }) {
   const [hov, setHov] = useState(false);
   const nb = (exo.questions || []).length;
   const maxDiff = Math.max(...(exo.questions || []).map(q => q.difficulte || 1));
@@ -215,13 +215,76 @@ function CarteExo({ exo, onClick, soumis, hue }) {
       {!soumis && hov && <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: `linear-gradient(90deg,hsl(${hue},65%,50%),hsl(${hue},55%,70%))` }}/>}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 8 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: "#0f172a", lineHeight: 1.35, flex: 1, paddingRight: 10, fontFamily: "'Source Serif 4', Georgia, serif" }}>{exo.titre}</div>
-        {soumis
+        {nouvelleCorr
+          ? <span style={{ fontSize: 11, background: "#fee2e2", color: "#b91c1c", borderRadius: 6, padding: "3px 10px", fontWeight: 700, flexShrink: 0, fontFamily: "DM Sans, sans-serif" }}>● Correction</span>
+          : soumis
           ? <span style={{ fontSize: 11, background: "#dcfce7", color: "#16a34a", borderRadius: 6, padding: "3px 10px", fontWeight: 700, flexShrink: 0, fontFamily: "DM Sans, sans-serif" }}>✓ Envoyé</span>
           : <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 6, fontWeight: 700, flexShrink: 0, background: dc.bg, color: dc.c, fontFamily: "DM Sans, sans-serif" }}>{dc.label}</span>}
       </div>
       <div style={{ fontSize: 11, color: "#94a3b8", display: "flex", alignItems: "center", justifyContent: "space-between", fontFamily: "DM Sans, sans-serif" }}>
         <span>{nb} question{nb > 1 ? "s" : ""}</span>
         <span style={{ color: hov ? `hsl(${hue},55%,45%)` : "#d1d5db", fontWeight: 700, fontSize: 16 }}>→</span>
+      </div>
+    </div>
+  );
+}
+
+
+// ── Barre de navigation fixe (toujours visible) + cloche de notifications ──────
+function NavEleve({ tab, onTab, niveau, eleveData, user, onLogout, nbMessages, corrections, onOpenExo }) {
+  const [ouvert, setOuvert] = useState(false);
+  const total = nbMessages + corrections.length;
+  const items = [
+    { key: "cours", label: "Cours", icone: "📖", badge: 0 },
+    { key: "exercices", label: "Exercices", icone: "✏️", badge: corrections.length },
+    { key: "messages", label: "Messages", icone: "💬", badge: nbMessages },
+  ];
+  return (
+    <div style={{ background: "#fff", borderBottom: "1px solid #e2e8f0", position: "sticky", top: 0, zIndex: 200, fontFamily: "DM Sans, sans-serif" }}>
+      <div className="eh-nav" style={{ maxWidth: 1000, margin: "0 auto", padding: "0 24px", height: 56, display: "flex", alignItems: "center", gap: 6 }}>
+        <div className="eh-logo" style={{ display: "flex", alignItems: "center", gap: 8, marginRight: 10 }}>
+          <div style={{ width: 30, height: 30, background: "#1d4ed8", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "#fff", fontSize: 14 }}>C</div>
+          <span className="eh-logotxt" style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", fontFamily: "'Source Serif 4', Georgia, serif" }}>Cours</span>
+        </div>
+        <div style={{ display: "flex", gap: 2, flex: 1, minWidth: 0 }}>
+          {items.map(t => (
+            <button key={t.key} onClick={() => { setOuvert(false); onTab(t.key); }}
+              style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 10, border: "none", cursor: "pointer", background: tab === t.key ? "#eff6ff" : "transparent", color: tab === t.key ? "#1d4ed8" : "#64748b", fontSize: 13, fontWeight: tab === t.key ? 700 : 500, fontFamily: "inherit", whiteSpace: "nowrap" }}>
+              <span aria-hidden="true">{t.icone}</span>
+              <span className={`eh-navlab${tab === t.key ? " on" : ""}`}>{t.label}</span>
+              {t.badge > 0 && <span style={{ position: "absolute", top: -3, right: -4, minWidth: 17, height: 17, borderRadius: 9, background: "#dc2626", color: "#fff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>{t.badge}</span>}
+            </button>
+          ))}
+        </div>
+        <div style={{ position: "relative" }}>
+          <button onClick={() => setOuvert(o => !o)} aria-label="Notifications"
+            style={{ position: "relative", width: 38, height: 38, borderRadius: "50%", border: "none", background: ouvert ? "#eff6ff" : "#f1f5f9", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={total > 0 ? "#1d4ed8" : "#64748b"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+            {total > 0 && <span style={{ position: "absolute", top: -2, right: -2, minWidth: 17, height: 17, borderRadius: 9, background: "#dc2626", color: "#fff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "2px solid #fff", boxSizing: "content-box" }}>{total}</span>}
+          </button>
+          {ouvert && (
+            <>
+              <div onClick={() => setOuvert(false)} style={{ position: "fixed", inset: 0, zIndex: 210 }} />
+              <div style={{ position: "absolute", right: 0, top: 46, width: 290, maxWidth: "calc(100vw - 24px)", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, boxShadow: "0 12px 32px rgba(15,23,42,0.14)", zIndex: 220, overflow: "hidden" }}>
+                <div style={{ padding: "12px 14px", fontSize: 12, fontWeight: 800, color: "#94a3b8", letterSpacing: "0.08em", textTransform: "uppercase", borderBottom: "1px solid #f1f5f9" }}>Notifications</div>
+                {total === 0 && <div style={{ padding: "18px 14px", fontSize: 13, color: "#64748b" }}>Rien de nouveau pour le moment.</div>}
+                {nbMessages > 0 && (
+                  <div onClick={() => { setOuvert(false); onTab("messages"); }} style={{ padding: "12px 14px", cursor: "pointer", display: "flex", gap: 10, alignItems: "center", borderBottom: "1px solid #f8fafc" }}>
+                    <span style={{ fontSize: 18 }}>💬</span>
+                    <span style={{ fontSize: 13, color: "#0f172a", lineHeight: 1.35 }}><strong>{nbMessages} nouveau{nbMessages > 1 ? "x" : ""} message{nbMessages > 1 ? "s" : ""}</strong> de ton prof</span>
+                  </div>
+                )}
+                {corrections.map(c => (
+                  <div key={c.id} onClick={() => { setOuvert(false); onOpenExo(c); }} style={{ padding: "12px 14px", cursor: "pointer", display: "flex", gap: 10, alignItems: "center", borderBottom: "1px solid #f8fafc" }}>
+                    <span style={{ fontSize: 18 }}>✅</span>
+                    <span style={{ fontSize: 13, color: "#0f172a", lineHeight: 1.35 }}><strong>Correction disponible</strong><br /><span style={{ color: "#64748b" }}>{c.titre}</span></span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <CompteMenu user={user} eleveData={eleveData} onLogout={onLogout} />
       </div>
     </div>
   );
@@ -239,10 +302,48 @@ export default function EleveHome({ user, eleveData, onLogout }) {
   const [themeOpen, setThemeOpen] = useState({});
   const [unreadMsgs, setUnreadMsgs] = useState(0);
 
-  const niveau = eleveData?.niveau || "3e";
+  const niveau = eleveData?.niveau || "2nde";
   const eleveNom = eleveData?.nom || user.email;
 
-  useEffect(() => { loadAll(); loadUnread(); }, []);
+  // Corrections reçues : soumissions corrigées pas encore consultées
+  const cleVus = `vu_corr_${user.id}`;
+  const [soumRows, setSoumRows] = useState([]);
+  const [vus, setVus] = useState(() => { try { return JSON.parse(localStorage.getItem(cleVus) || "[]"); } catch { return []; } });
+  const tabRef = useRef("cours");
+  tabRef.current = tab;
+  const corrections = soumRows
+    .filter(r => r.statut === "corrige" && !vus.includes(r.id))
+    .map(r => ({ id: r.id, exo: exercices.find(e => e.id === r.exercice_id) }))
+    .filter(r => r.exo)
+    .map(r => ({ id: r.id, titre: r.exo.titre, exo: r.exo }));
+  const marquerVu = (exoId) => {
+    const ids = soumRows.filter(r => r.exercice_id === exoId && r.statut === "corrige").map(r => r.id);
+    if (!ids.length) return;
+    const n = Array.from(new Set([...vus, ...ids])); setVus(n);
+    try { localStorage.setItem(cleVus, JSON.stringify(n)); } catch {}
+  };
+  const loadSoum = async () => {
+    const { data } = await supabase.from("soumissions").select("id, exercice_id, statut").eq("eleve_id", user.id);
+    setSoumRows(data || []);
+    setSoumissions((data || []).map(x => x.exercice_id));
+  };
+
+  useEffect(() => {
+    loadAll(); loadUnread();
+    const iv = setInterval(() => { loadUnread(); loadSoum(); }, 25000);
+    const ch = supabase.channel(`notif-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `eleve_id=eq.${user.id}` },
+        (p) => { if (p.new?.expediteur === "admin" && tabRef.current !== "messages") setUnreadMsgs(n => n + 1); })
+      .subscribe();
+    return () => { clearInterval(iv); supabase.removeChannel(ch); };
+  }, []);
+
+  const changerOnglet = (key) => { setSelected(null); setTab(key); if (key === "messages") setUnreadMsgs(0); window.scrollTo({ top: 0 }); };
+  const ouvrirExo = (exo) => { marquerVu(exo.id); setSelected({ type: "exo", data: exo }); setTab("exercices"); };
+  const nav = (
+    <NavEleve tab={selected ? (selected.type === "exo" ? "exercices" : "cours") : tab} onTab={changerOnglet} niveau={niveau} eleveData={eleveData} user={user} onLogout={onLogout}
+      nbMessages={unreadMsgs} corrections={corrections} onOpenExo={(c) => ouvrirExo(c.exo)} />
+  );
 
   const loadUnread = async () => {
     const { count } = await supabase.from("messages").select("id", { count: "exact", head: true })
@@ -254,7 +355,7 @@ export default function EleveHome({ user, eleveData, onLogout }) {
     const [{ data: c }, { data: e }, { data: s }] = await Promise.all([
       supabase.from("cours").select("*").eq("publie", true).eq("niveau", niveau).order("created_at"),
       supabase.from("exercices").select("*").eq("publie", true).eq("niveau", niveau).order("created_at"),
-      supabase.from("soumissions").select("exercice_id").eq("eleve_id", user.id)
+      supabase.from("soumissions").select("id, exercice_id, statut").eq("eleve_id", user.id)
     ]);
     const debloques = eleveData?.chapitres_debloques || null;
     const filter = (items) => {
@@ -264,12 +365,23 @@ export default function EleveHome({ user, eleveData, onLogout }) {
     setCours(filter(c));
     setExercices(filter(e));
     setSoumissions((s || []).map(x => x.exercice_id));
+    setSoumRows(s || []);
     setLoading(false);
   };
 
-  if (selected?.type === "cours") return <CoursView cours={selected.data} onBack={() => setSelected(null)} />;
-  if (selected?.type === "exo")   return <ExerciceView exercice={selected.data} eleve={{ ...eleveData, id: user.id, email: user.email }} onBack={() => { setSelected(null); loadAll(); }} />;
-  if (selected?.type === "annales") return <AnnalesView eleve={{ ...eleveData, id: user.id, email: user.email }} niveau={niveau} onBack={() => setSelected(null)} />;
+  if (selected) {
+    const vue = selected.type === "cours" ? <CoursView cours={selected.data} onBack={() => setSelected(null)} />
+      : selected.type === "exo" ? <ExerciceView exercice={selected.data} eleve={{ ...eleveData, id: user.id, email: user.email }} onBack={() => { setSelected(null); loadAll(); }} />
+      : <AnnalesView eleve={{ ...eleveData, id: user.id, email: user.email }} niveau={niveau} onBack={() => setSelected(null)} />;
+    return (
+      <div style={{ minHeight: "100vh", background: "#f8f9ff" }}>
+        <style>{`.eh-nav{} .sub{--navh:56px} .sub .cv-nav,.sub .ev-nav{top:var(--navh)!important} .sub .cv-aside>div{top:126px!important}
+          @media (max-width:560px){.eh-nav{padding:0 10px!important}.eh-logotxt{display:none}.eh-logo{margin-right:2px!important}.eh-navlab:not(.on){display:none}.eh-navlab{font-size:12px}}`}</style>
+        {nav}
+        <div className="sub">{vue}</div>
+      </div>
+    );
+  }
 
   const themes = THEMES[niveau]?.["Mathématiques"] || [];
   const filteredCours = cours.filter(c => !search || c.titre.toLowerCase().includes(search.toLowerCase()));
@@ -292,27 +404,18 @@ export default function EleveHome({ user, eleveData, onLogout }) {
     <div style={{ minHeight: "100vh", background: "#f8f9ff", fontFamily: "DM Sans, sans-serif" }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}*{box-sizing:border-box}
         @media (max-width: 560px) {
+          .eh-nav { padding: 0 10px !important; }
+          .eh-logotxt { display: none; }
+          .eh-logo { margin-right: 2px !important; }
+          .eh-navlab:not(.on) { display: none; }
+          .eh-navlab { font-size: 12px; }
           .eh-pad { padding-left: 16px !important; padding-right: 16px !important; }
           .eh-hero { padding: 32px 16px 36px !important; }
           .eh-tabs { gap: 4px !important; }
         }
       `}</style>
 
-      {/* Header */}
-      <div style={{ background: "#fff", borderBottom: "1px solid #f1f5f9", position: "sticky", top: 0, zIndex: 50 }}>
-        <div className="eh-pad" style={{ maxWidth: 1000, margin: "0 auto", padding: "0 32px", height: 58, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 30, height: 30, background: "#1d4ed8", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "#fff", fontSize: 14 }}>C</div>
-            <span style={{ fontSize: 16, fontWeight: 800, color: "#0f172a", fontFamily: "'Source Serif 4', Georgia, serif" }}>Cours</span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 13, color: "#64748b", background: "#f1f5f9", borderRadius: 20, padding: "5px 14px", fontWeight: 500 }}>
-              {eleveData?.nom} · <strong style={{ color: "#1d4ed8" }}>{niveau}</strong>
-            </span>
-            <CompteMenu user={user} eleveData={eleveData} onLogout={onLogout} />
-          </div>
-        </div>
-      </div>
+      {nav}
 
       {/* Hero */}
       <div style={{ background: "linear-gradient(150deg,#0f2060 0%,#1d4ed8 50%,#3b82f6 100%)", padding: "44px 32px 52px", position: "relative", overflow: "hidden" }}>
@@ -340,25 +443,6 @@ export default function EleveHome({ user, eleveData, onLogout }) {
               )}
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ background: "#fff", borderBottom: "1px solid #f1f5f9", overflowX: "auto" }}>
-        <div className="eh-pad eh-tabs" style={{ maxWidth: 1000, margin: "0 auto", padding: "0 32px", display: "flex" }}>
-          {[
-            { key: "cours", label: "📖 Cours", count: cours.length },
-            { key: "exercices", label: "✏️ Exercices", count: exercices.length },
-            { key: "messages", label: "💬 Messages", count: unreadMsgs || null, alert: unreadMsgs > 0 },
-          ].map(t => (
-            <div key={t.key} onClick={() => { setTab(t.key); if (t.key === "messages") setUnreadMsgs(0); }}
-              style={{ padding: "14px 18px 12px", cursor: "pointer", fontSize: 14, fontWeight: tab === t.key ? 700 : 500, borderBottom: `3px solid ${tab === t.key ? "#1d4ed8" : "transparent"}`, color: tab === t.key ? "#1d4ed8" : "#94a3b8", transition: "all 0.15s", display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", flexShrink: 0 }}>
-              {t.label}
-              {t.count !== null && (
-                <span style={{ fontSize: 11, background: t.alert ? "#fee2e2" : tab === t.key ? "#dbeafe" : "#f1f5f9", color: t.alert ? "#b91c1c" : tab === t.key ? "#1d4ed8" : "#94a3b8", borderRadius: 20, padding: "2px 8px", fontWeight: 700 }}>{t.count}</span>
-              )}
-            </div>
-          ))}
         </div>
       </div>
 
@@ -401,7 +485,7 @@ export default function EleveHome({ user, eleveData, onLogout }) {
                   {theme.items.map(item => (
                     tab === "cours"
                       ? <CarteCours key={item.id} cours={item} hue={theme.hue} onClick={() => setSelected({ type: "cours", data: item })} />
-                      : <CarteExo key={item.id} exo={item} hue={theme.hue} onClick={() => setSelected({ type: "exo", data: item })} soumis={soumissions.includes(item.id)} />
+                      : <CarteExo key={item.id} exo={item} hue={theme.hue} onClick={() => ouvrirExo(item)} soumis={soumissions.includes(item.id)} nouvelleCorr={corrections.some(c => c.exo.id === item.id)} />
                   ))}
                 </div>
               )}
