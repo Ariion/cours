@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && esbuild worker.js --bundle --format=esm --platform=neutral --main-fields=module,main --conditions=workerd,worker,browser --outfile=dist/_worker.js --log-level=warning",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.0",
+    "esbuild": "^0.28.2",
     "vite": "^8.0.8",
     "wrangler": "^4.177.0"
   }

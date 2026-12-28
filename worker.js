@@ -79,6 +79,11 @@ async function runHandler(handler, request, env, query) {
 
 export default {
   async fetch(request, env) {
+    // Sur Cloudflare Pages, les clés arrivent dans `env` : on les expose aussi via process.env
+    // pour que les fonctions /api (écrites pour Vercel) les trouvent.
+    if (typeof process !== 'undefined' && process.env) {
+      for (const [k, v] of Object.entries(env)) if (typeof v === 'string') process.env[k] = v;
+    }
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (path.startsWith('/api/')) {
