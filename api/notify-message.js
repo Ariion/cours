@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     <blockquote style="border-left:3px solid #1a56db;margin:12px 0;padding:4px 14px;color:#1a2040">
       ${extrait ? escapeHtml(extrait) : "<em>(photo sans texte)</em>"}
     </blockquote>
-    <p><a href="https://cours.vercel.app" style="color:#1a56db">Repondre dans l'appli</a></p>
+    <p><a href="${process.env.APP_URL || "https://cours.vercel.app"}" style="color:#1a56db">Repondre dans l'appli</a></p>
   `;
 
   try {
